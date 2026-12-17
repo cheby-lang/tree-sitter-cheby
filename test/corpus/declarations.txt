@@ -10,7 +10,8 @@ import std::io as out
 --------------------------------------------------------------------------------
 
 (source_file
-  (module_doc)
+  (module_doc
+    (doc_text))
   (inner_attribute
     (identifier)
     (attribute_arguments
@@ -52,7 +53,8 @@ type Pair<A, B> = (A, B)
 --------------------------------------------------------------------------------
 
 (source_file
-  (doc_comment)
+  (doc_comment
+    (doc_text))
   (type_declaration
     (visibility_modifier)
     (type_identifier)
@@ -123,7 +125,8 @@ pub interface Num: Add + ops::Mul
     (visibility_modifier)
     (type_identifier)
     (interface_body
-      (doc_comment)
+      (doc_comment
+        (doc_text))
       (interface_function
         (identifier)
         (parameter_types

@@ -236,6 +236,16 @@ module.exports = grammar({
     "}",
     // `<-` by longest match, so that `a<-1` is not `a < -1`.
     "<-",
+    // The rest of a doc comment's line, after `///` or `//!`: the line that
+    // opens an example (§13.10.1) and the lines of its code, both with their
+    // line breaks, or any other line.
+    $.doc_fence,
+    $.doc_code,
+    $.doc_text,
+    // The line that opens the first example and any later one, where an
+    // editor parses examples as Cheby through queries/injections.scm.
+    $._first_example,
+    $._next_example,
   ],
 
   extras: ($) => [$._hook, /[ \t\r\n]/, $.comment, $.doc_comment, $.module_doc],
@@ -273,7 +283,42 @@ module.exports = grammar({
 
   rules: {
     source_file: ($) =>
-      seq(optional($._newline), optional(lines1($, $._item))),
+      choice(
+        seq(optional($._newline), optional(lines1($, $._item))),
+        $._examples,
+      ),
+
+    // The examples of a file's doc comments, one after the other, each after
+    // its fence. An example has items and statements in any order.
+    _examples: ($) =>
+      seq(
+        $._first_example,
+        optional($._example),
+        repeat(seq($._next_example, optional($._example))),
+      ),
+
+    _example: ($) =>
+      choice(
+        $._newline,
+        seq(
+          optional($._newline),
+          lines1(
+            $,
+            choice(
+              $.import_declaration,
+              $.inner_attribute,
+              $.attribute,
+              $.type_declaration,
+              $.type_alias,
+              $.const_declaration,
+              $.interface_declaration,
+              $.test_declaration,
+              // A function is a statement too.
+              $._statement,
+            ),
+          ),
+        ),
+      ),
 
     // ---------------------------------------------------------------------
     // Items (A.1, A.2)
@@ -844,9 +889,15 @@ module.exports = grammar({
         ),
       ),
 
-    doc_comment: (_) =>
-      token(prec(1, choice("///", seq("///", /[^/\n]/, /[^\n]*/)))),
+    //
+    // The scanner reads the rest of a doc comment's line. It knows the code
+    // blocks, so it tells the lines of an example from the others.
+    doc_comment: ($) =>
+      seq(token(prec(1, "///")), $._doc_line),
 
-    module_doc: (_) => token(prec(1, seq("//!", /[^\n]*/))),
+    module_doc: ($) =>
+      seq(token(prec(1, "//!")), $._doc_line),
+
+    _doc_line: ($) => choice($.doc_fence, $.doc_code, $.doc_text),
   },
 });
