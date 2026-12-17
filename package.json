@@ -10,7 +10,8 @@
   "scripts": {
     "generate": "tree-sitter generate",
     "test": "tree-sitter test",
-    "parse-examples": "tree-sitter parse --quiet --stat '../cheby/docs/examples/**/*.cheby'"
+    "parse-examples": "tree-sitter parse --quiet --stat '../cheby/docs/examples/**/*.cheby'",
+    "parse-wasm": "tree-sitter parse --wasm --quiet --stat '../cheby/std/**/*.cheby'"
   },
   "devDependencies": {
     "tree-sitter-cli": "^0.27.0"
