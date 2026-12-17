@@ -273,6 +273,17 @@ static bool scan_raw_string(TSLexer *lexer) {
   return true;
 }
 
+/* Whether two texts are equal. The scanner calls no function of the C
+ * library but memcpy: an editor such as Zed loads the grammar as a Wasm
+ * module, which may import only a few of them. */
+static bool same_text(const char *a, const char *b) {
+  while (*a != '\0' && *a == *b) {
+    a++;
+    b++;
+  }
+  return *a == *b;
+}
+
 /* Whether a code block whose info string starts with `word` is an example
  * (§13.10.1): the block has no tag, `cheby` or one of the words that may
  * stand without it. */
@@ -280,7 +291,7 @@ static bool is_example(const char *word) {
   static const char *const words[] = {"",             "cheby",        "no_run",
                                       "should_panic", "compile_fail", "ignore"};
   for (unsigned i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
-    if (strcmp(word, words[i]) == 0) {
+    if (same_text(word, words[i])) {
       return true;
     }
   }
@@ -306,8 +317,10 @@ static bool scan_doc_line(Scanner *scanner, TSLexer *lexer) {
   // The first word of the info string; a longer one is none of the words.
   char word[16] = {0};
   unsigned length = 0;
+  bool word_has_backtick = false;
   while (!lexer->eof(lexer) && lexer->lookahead != '\n' &&
          lexer->lookahead != ',' && !is_space(lexer->lookahead)) {
+    word_has_backtick = word_has_backtick || lexer->lookahead == '`';
     if (length < sizeof(word) - 1) {
       word[length++] =
           lexer->lookahead < 128 ? (char)lexer->lookahead : (char)'?';
@@ -333,7 +346,7 @@ static bool scan_doc_line(Scanner *scanner, TSLexer *lexer) {
       symbol = DOC_CODE;
     }
   } else if (marks >= MIN_FENCE_LENGTH && !(mark == '`' && marks_again) &&
-             strchr(word, '`') == NULL) {
+             !word_has_backtick) {
     scanner->fence = (uint8_t)(marks * FENCE_LENGTH + tilde);
     if (is_example(word)) {
       scanner->fence |= FENCE_EXAMPLE;
