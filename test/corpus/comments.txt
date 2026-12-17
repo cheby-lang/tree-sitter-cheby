@@ -18,14 +18,20 @@ Comment kinds follow the Rust rule (D-428)
 
 (source_file
   (comment)
-  (doc_comment)
-  (doc_comment)
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_text))
   (comment)
   (comment)
-  (module_doc)
-  (module_doc)
-  (module_doc)
-  (doc_comment)
+  (module_doc
+    (doc_text))
+  (module_doc
+    (doc_text))
+  (module_doc
+    (doc_text))
+  (doc_comment
+    (doc_text))
   (comment)
   (comment))
 
@@ -49,3 +55,209 @@ fn f() -> Int {
       (integer)
       (comment)))
   (comment))
+
+================================================================================
+The lines of an example are code (§13.10.1 of the cheby repository)
+================================================================================
+
+//! ```
+//! assert 1 == 1
+//! ```
+
+/// Adds.
+///
+/// ```cheby,no_run
+/// let x = 1
+///
+/// ```
+/// Text.
+fn f() -> Int { 1 }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (module_doc
+    (doc_fence))
+  (module_doc
+    (doc_code))
+  (module_doc
+    (doc_text))
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_fence))
+  (doc_comment
+    (doc_code))
+  (doc_comment
+    (doc_code))
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_text))
+  (function_declaration
+    (identifier)
+    (parameters)
+    (named_type
+      (type_identifier))
+    (block
+      (integer))))
+
+================================================================================
+Other code blocks are text
+================================================================================
+
+/// ```sh
+/// cheby test
+/// ```
+/// ```cheby_like
+/// a
+/// ```
+/// `code` and ```code```
+fn f() -> Int { 1 }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_text))
+  (function_declaration
+    (identifier)
+    (parameters)
+    (named_type
+      (type_identifier))
+    (block
+      (integer))))
+
+================================================================================
+A longer fence holds a shorter one, and tildes hold backticks
+================================================================================
+
+/// ````
+/// a
+/// ```
+/// b
+/// ````
+/// ~~~
+/// ```
+/// ~~~
+/// Text.
+fn f() -> Int { 1 }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (doc_comment
+    (doc_fence))
+  (doc_comment
+    (doc_code))
+  (doc_comment
+    (doc_code))
+  (doc_comment
+    (doc_code))
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_fence))
+  (doc_comment
+    (doc_code))
+  (doc_comment
+    (doc_text))
+  (doc_comment
+    (doc_text))
+  (function_declaration
+    (identifier)
+    (parameters)
+    (named_type
+      (type_identifier))
+    (block
+      (integer))))
+
+================================================================================
+A code block ends with its doc comment
+================================================================================
+
+type Shape {
+  /// ```
+  /// let x = 1
+  Circle,
+  /// Text.
+  Dot,
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (type_declaration
+    (type_identifier)
+    (variant_list
+      (doc_comment
+        (doc_fence))
+      (doc_comment
+        (doc_code))
+      (variant
+        (constructor))
+      (doc_comment
+        (doc_text))
+      (variant
+        (constructor)))))
+
+================================================================================
+The text of examples, as an editor parses it
+================================================================================
+```cheby
+import std::list
+
+fn one() -> Int { 1 }
+assert one() == 1
+```
+```no_run
+let x = one()
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (import_declaration
+    (module)
+    (module))
+  (function_declaration
+    (identifier)
+    (parameters)
+    (named_type
+      (type_identifier))
+    (block
+      (integer)))
+  (assert_statement
+    (binary_expression
+      (call_expression
+        (identifier)
+        (arguments))
+      (integer)))
+  (let_statement
+    (identifier)
+    (call_expression
+      (identifier)
+      (arguments))))
+
+================================================================================
+A statement after a comment is not an item
+:error
+================================================================================
+
+// comment
+let x = 1
+
+--------------------------------------------------------------------------------

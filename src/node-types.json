@@ -782,6 +782,30 @@
     }
   },
   {
+    "type": "doc_comment",
+    "named": true,
+    "extra": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "doc_code",
+          "named": true
+        },
+        {
+          "type": "doc_fence",
+          "named": true
+        },
+        {
+          "type": "doc_text",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "dyn_type",
     "named": true,
     "fields": {
@@ -1424,6 +1448,30 @@
     }
   },
   {
+    "type": "module_doc",
+    "named": true,
+    "extra": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "doc_code",
+          "named": true
+        },
+        {
+          "type": "doc_fence",
+          "named": true
+        },
+        {
+          "type": "doc_text",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "named_type",
     "named": true,
     "fields": {
@@ -1711,6 +1759,14 @@
       "required": false,
       "types": [
         {
+          "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "assert_statement",
+          "named": true
+        },
+        {
           "type": "attribute",
           "named": true
         },
@@ -1720,6 +1776,10 @@
         },
         {
           "type": "function_declaration",
+          "named": true
+        },
+        {
+          "type": "guard_statement",
           "named": true
         },
         {
@@ -1735,6 +1795,14 @@
           "named": true
         },
         {
+          "type": "let_guard_statement",
+          "named": true
+        },
+        {
+          "type": "let_statement",
+          "named": true
+        },
+        {
           "type": "test_declaration",
           "named": true
         },
@@ -1744,6 +1812,10 @@
         },
         {
           "type": "type_declaration",
+          "named": true
+        },
+        {
+          "type": "use_statement",
           "named": true
         }
       ]
@@ -2238,6 +2310,14 @@
     "named": false
   },
   {
+    "type": "//!",
+    "named": false
+  },
+  {
+    "type": "///",
+    "named": false
+  },
+  {
     "type": ":",
     "named": false
   },
@@ -2335,9 +2415,16 @@
     "named": true
   },
   {
-    "type": "doc_comment",
-    "named": true,
-    "extra": true
+    "type": "doc_code",
+    "named": true
+  },
+  {
+    "type": "doc_fence",
+    "named": true
+  },
+  {
+    "type": "doc_text",
+    "named": true
   },
   {
     "type": "dyn",
@@ -2390,11 +2477,6 @@
   {
     "type": "module",
     "named": true
-  },
-  {
-    "type": "module_doc",
-    "named": true,
-    "extra": true
   },
   {
     "type": "panic",

@@ -32,6 +32,17 @@
  * - INVALID, a token the grammar never accepts, for a line break or a
  *   comment inside the braces of an interpolation (§2.5.4).
  *
+ * - DOC_FENCE, DOC_CODE and DOC_TEXT, the rest of a doc comment's line. The
+ *   scanner tracks the fenced code blocks of a run of doc comments.
+ *   DOC_FENCE opens a block that `cheby test` runs (§13.10.1 of the cheby
+ *   repository), and DOC_CODE is a line in it. Their line breaks are part of
+ *   them, since an editor parses these lines as one text to highlight them,
+ *   and Cheby needs its line breaks. The scanner then remembers that a line
+ *   break is due.
+ * - FIRST_EXAMPLE and NEXT_EXAMPLE, the fences in that text. The first one
+ *   stands at its very start, which tells it from a file: there the grammar
+ *   accepts statements outside a function.
+ *
  * HOOK is an extra. Being valid everywhere, it makes tree-sitter call the
  * scanner before every token, so that no line break or delimiter escapes
  * it. The scanner returns it for a line break that is whitespace where line
@@ -62,7 +73,25 @@ enum TokenType {
   L_BRACE,
   R_BRACE,
   LEFT_ARROW,
+  DOC_FENCE,
+  DOC_CODE,
+  DOC_TEXT,
+  FIRST_EXAMPLE,
+  NEXT_EXAMPLE,
 };
+
+/* Where a doc comment's line stands: outside a code block, or in one. A block
+ * adds FENCE_EXAMPLE if it is an example, FENCE_TILDE if it is between `~~~`,
+ * and the length of its opening fence, which the closing one must reach. */
+enum Fence {
+  FENCE_NONE = 0,
+  FENCE_EXAMPLE = 1,
+  FENCE_TILDE = 2,
+  FENCE_LENGTH = 4,
+};
+
+#define MIN_FENCE_LENGTH 3
+#define MAX_FENCE_LENGTH (UINT8_MAX / FENCE_LENGTH)
 
 /* What a delimiter on the stack is. */
 enum Delimiter {
@@ -75,12 +104,17 @@ enum Delimiter {
 
 /* Deeper nesting than this is counted but not recorded, and treated like a
  * `{`. The limit keeps the serialized state within tree-sitter's buffer. */
-#define MAX_DEPTH (TREE_SITTER_SERIALIZATION_BUFFER_SIZE - 1)
+#define MAX_DEPTH (TREE_SITTER_SERIALIZATION_BUFFER_SIZE - 3)
 
 typedef struct {
   uint16_t depth;
   /* Delimiters opened beyond MAX_DEPTH and not closed yet. */
   uint8_t overflow;
+  /* `enum Fence`. */
+  uint8_t fence;
+  /* Whether the last token was a DOC_FENCE or a DOC_CODE that took the line
+   * break. */
+  bool line_break_due;
   char stack[MAX_DEPTH];
 } Scanner;
 
@@ -95,12 +129,15 @@ void tree_sitter_cheby_external_scanner_destroy(void *payload) {
 unsigned tree_sitter_cheby_external_scanner_serialize(void *payload,
                                                       char *buffer) {
   Scanner *scanner = payload;
-  if (scanner->depth == 0 && scanner->overflow == 0) {
+  if (scanner->depth == 0 && scanner->overflow == 0 && scanner->fence == 0 &&
+      !scanner->line_break_due) {
     return 0;
   }
   buffer[0] = (char)scanner->overflow;
-  memcpy(&buffer[1], scanner->stack, scanner->depth);
-  return 1 + (unsigned)scanner->depth;
+  buffer[1] = (char)scanner->fence;
+  buffer[2] = (char)scanner->line_break_due;
+  memcpy(&buffer[3], scanner->stack, scanner->depth);
+  return 3 + (unsigned)scanner->depth;
 }
 
 void tree_sitter_cheby_external_scanner_deserialize(void *payload,
@@ -109,15 +146,19 @@ void tree_sitter_cheby_external_scanner_deserialize(void *payload,
   Scanner *scanner = payload;
   scanner->depth = 0;
   scanner->overflow = 0;
-  if (length == 0) {
+  scanner->fence = FENCE_NONE;
+  scanner->line_break_due = false;
+  if (length < 3) {
     return;
   }
   scanner->overflow = (uint8_t)buffer[0];
-  unsigned depth = length - 1;
+  scanner->fence = (uint8_t)buffer[1];
+  scanner->line_break_due = buffer[2] != 0;
+  unsigned depth = length - 3;
   if (depth > MAX_DEPTH) {
     depth = MAX_DEPTH;
   }
-  memcpy(scanner->stack, &buffer[1], depth);
+  memcpy(scanner->stack, &buffer[3], depth);
   scanner->depth = (uint16_t)depth;
 }
 
@@ -232,8 +273,108 @@ static bool scan_raw_string(TSLexer *lexer) {
   return true;
 }
 
+/* Whether a code block whose info string starts with `word` is an example
+ * (§13.10.1): the block has no tag, `cheby` or one of the words that may
+ * stand without it. */
+static bool is_example(const char *word) {
+  static const char *const words[] = {"",             "cheby",        "no_run",
+                                      "should_panic", "compile_fail", "ignore"};
+  for (unsigned i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
+    if (strcmp(word, words[i]) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/* Called after `///` or `//!`: takes the rest of the line. */
+static bool scan_doc_line(Scanner *scanner, TSLexer *lexer) {
+  while (is_space(lexer->lookahead)) {
+    advance(lexer);
+  }
+  int32_t mark = lexer->lookahead;
+  unsigned marks = 0;
+  if (mark == '`' || mark == '~') {
+    while (lexer->lookahead == mark) {
+      advance(lexer);
+      marks++;
+    }
+  }
+  while (is_space(lexer->lookahead)) {
+    advance(lexer);
+  }
+  // The first word of the info string; a longer one is none of the words.
+  char word[16] = {0};
+  unsigned length = 0;
+  while (!lexer->eof(lexer) && lexer->lookahead != '\n' &&
+         lexer->lookahead != ',' && !is_space(lexer->lookahead)) {
+    if (length < sizeof(word) - 1) {
+      word[length++] =
+          lexer->lookahead < 128 ? (char)lexer->lookahead : (char)'?';
+    }
+    advance(lexer);
+  }
+  bool marks_again = false;
+  while (!lexer->eof(lexer) && lexer->lookahead != '\n') {
+    marks_again = marks_again || lexer->lookahead == '`';
+    advance(lexer);
+  }
+
+  uint8_t tilde = mark == '~' ? FENCE_TILDE : 0;
+  if (marks > MAX_FENCE_LENGTH) {
+    marks = MAX_FENCE_LENGTH;
+  }
+  enum TokenType symbol = DOC_TEXT;
+  if (scanner->fence != FENCE_NONE) {
+    if (marks >= scanner->fence / FENCE_LENGTH && length == 0 &&
+        (scanner->fence & FENCE_TILDE) == tilde) {
+      scanner->fence = FENCE_NONE;
+    } else if ((scanner->fence & FENCE_EXAMPLE) != 0) {
+      symbol = DOC_CODE;
+    }
+  } else if (marks >= MIN_FENCE_LENGTH && !(mark == '`' && marks_again) &&
+             strchr(word, '`') == NULL) {
+    scanner->fence = (uint8_t)(marks * FENCE_LENGTH + tilde);
+    if (is_example(word)) {
+      scanner->fence |= FENCE_EXAMPLE;
+      symbol = DOC_FENCE;
+    }
+  }
+  if (symbol != DOC_TEXT && lexer->lookahead == '\n') {
+    advance(lexer);
+    scanner->line_break_due = true;
+  }
+  lexer->mark_end(lexer);
+  lexer->result_symbol = (TSSymbol)symbol;
+  return true;
+}
+
+/* Called with the lexer on '`' or a '~' in the text of examples: takes the
+ * line that opens an example. Nothing stays open from the one before. */
+static bool scan_example_fence(Scanner *scanner, TSLexer *lexer,
+                               enum TokenType symbol) {
+  int32_t mark = lexer->lookahead;
+  unsigned marks = 0;
+  while (lexer->lookahead == mark) {
+    advance(lexer);
+    marks++;
+  }
+  if (marks < MIN_FENCE_LENGTH) {
+    return false;
+  }
+  while (!lexer->eof(lexer) && lexer->lookahead != '\n') {
+    advance(lexer);
+  }
+  scanner->depth = 0;
+  scanner->overflow = 0;
+  lexer->mark_end(lexer);
+  lexer->result_symbol = (TSSymbol)symbol;
+  return true;
+}
+
 /*
- * Called with the lexer on a '\n' where line breaks are significant.
+ * Called with the lexer on a '\n' where line breaks are significant, or after
+ * one that a DOC_FENCE or a DOC_CODE took.
  * Consumes the line break and any blank lines after it, then looks past
  * comment lines at the first token of the next line without including it in
  * the token.
@@ -243,13 +384,15 @@ static bool scan_raw_string(TSLexer *lexer) {
  * are extras, so the parse state is the same there, and the grammar never
  * needs two NEWLINE or LINE_CONTINUATION tokens in a row.
  */
-static bool scan_line_break(TSLexer *lexer, const bool *valid_symbols) {
+static bool scan_line_break(Scanner *scanner, TSLexer *lexer,
+                            const bool *valid_symbols) {
   while (lexer->lookahead == '\n' || is_space(lexer->lookahead)) {
     advance(lexer);
   }
   lexer->mark_end(lexer);
 
   bool comment_next = false;
+  bool doc_next = false;
   for (;;) {
     while (lexer->lookahead == '\n' || is_space(lexer->lookahead)) {
       advance(lexer);
@@ -262,10 +405,19 @@ static bool scan_line_break(TSLexer *lexer, const bool *valid_symbols) {
       break; // a leading `/` is an operator, not a comment
     }
     // A comment line: skip it and look at the line after.
+    advance(lexer);
+    if (!comment_next) {
+      doc_next = lexer->lookahead == '/' || lexer->lookahead == '!';
+    }
     comment_next = true;
     while (!lexer->eof(lexer) && lexer->lookahead != '\n') {
       advance(lexer);
     }
+  }
+
+  // A code block ends with the doc comment it is in.
+  if (!doc_next) {
+    scanner->fence = FENCE_NONE;
   }
 
   // Whether the line break is whitespace (§2.8 rule 3, D-426). It is then
@@ -319,7 +471,21 @@ bool tree_sitter_cheby_external_scanner_scan(void *payload, TSLexer *lexer,
     return scan_string_content(lexer);
   }
 
+  if (!recovering && valid_symbols[DOC_TEXT]) {
+    return scan_doc_line(scanner, lexer);
+  }
+
+  bool first_example = !recovering && valid_symbols[FIRST_EXAMPLE] &&
+                       lexer->is_at_included_range_start(lexer);
+
   char delimiter = top(scanner);
+
+  if (scanner->line_break_due) {
+    scanner->line_break_due = false;
+    if (delimiter == DELIM_BRACE && !recovering) {
+      return scan_line_break(scanner, lexer, valid_symbols);
+    }
+  }
 
   for (;;) {
     while (is_space(lexer->lookahead)) {
@@ -332,7 +498,7 @@ bool tree_sitter_cheby_external_scanner_scan(void *payload, TSLexer *lexer,
       return accept(lexer, INVALID);
     }
     if (delimiter == DELIM_BRACE && !recovering) {
-      return scan_line_break(lexer, valid_symbols);
+      return scan_line_break(scanner, lexer, valid_symbols);
     }
     // Inside `(`, `[` or a type `<`, a line break is whitespace.
     skip(lexer);
@@ -382,6 +548,15 @@ bool tree_sitter_cheby_external_scanner_scan(void *payload, TSLexer *lexer,
       if (lexer->lookahead == '/') {
         return accept(lexer, INVALID);
       }
+    }
+    return false;
+  case '`':
+  case '~':
+    if (first_example) {
+      return scan_example_fence(scanner, lexer, FIRST_EXAMPLE);
+    }
+    if (valid_symbols[NEXT_EXAMPLE]) {
+      return scan_example_fence(scanner, lexer, NEXT_EXAMPLE);
     }
     return false;
   case 'r':
