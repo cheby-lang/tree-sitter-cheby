@@ -113,6 +113,14 @@
   "use"
 ] @keyword
 
+; Contracts (D-2328, D-2335).
+[
+  "requires"
+  "ensures"
+  "decreases"
+  "invariant"
+] @keyword
+
 "fn" @keyword.function
 
 "import" @keyword.import

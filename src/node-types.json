@@ -782,6 +782,22 @@
     }
   },
   {
+    "type": "decreases_clause",
+    "named": true,
+    "fields": {
+      "measure": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "doc_comment",
     "named": true,
     "extra": true,
@@ -815,6 +831,42 @@
         "types": [
           {
             "type": "named_type",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "ensures_clause",
+    "named": true,
+    "fields": {
+      "condition": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      },
+      "message": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      },
+      "pattern": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_pattern",
             "named": true
           }
         ]
@@ -1021,9 +1073,21 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "decreases_clause",
+          "named": true
+        },
+        {
+          "type": "ensures_clause",
+          "named": true
+        },
+        {
+          "type": "requires_clause",
+          "named": true
+        },
         {
           "type": "visibility_modifier",
           "named": true
@@ -1289,6 +1353,20 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "ensures_clause",
+          "named": true
+        },
+        {
+          "type": "requires_clause",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -1311,6 +1389,42 @@
         "types": [
           {
             "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "invariant_clause",
+    "named": true,
+    "fields": {
+      "condition": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      },
+      "message": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      },
+      "pattern": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_pattern",
             "named": true
           }
         ]
@@ -1734,6 +1848,32 @@
     }
   },
   {
+    "type": "requires_clause",
+    "named": true,
+    "fields": {
+      "condition": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      },
+      "message": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "rest_pattern",
     "named": true,
     "fields": {
@@ -2036,6 +2176,16 @@
           },
           {
             "type": "variant_list",
+            "named": true
+          }
+        ]
+      },
+      "invariant": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "invariant_clause",
             "named": true
           }
         ]
@@ -2415,6 +2565,10 @@
     "named": true
   },
   {
+    "type": "decreases",
+    "named": false
+  },
+  {
     "type": "doc_code",
     "named": true
   },
@@ -2432,6 +2586,10 @@
   },
   {
     "type": "else",
+    "named": false
+  },
+  {
+    "type": "ensures",
     "named": false
   },
   {
@@ -2471,6 +2629,10 @@
     "named": false
   },
   {
+    "type": "invariant",
+    "named": false
+  },
+  {
     "type": "let",
     "named": false
   },
@@ -2493,6 +2655,10 @@
   {
     "type": "raw_string",
     "named": true
+  },
+  {
+    "type": "requires",
+    "named": false
   },
   {
     "type": "string_content",

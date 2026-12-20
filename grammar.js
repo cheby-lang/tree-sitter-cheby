@@ -17,7 +17,12 @@
  *   leading `|>`, `&&`, `||`, `}` or the end of the file, and after the
  *   tokens that continue a line, which the grammar marks with `cont`. Any
  *   other line break is a `_newline` token, which the grammar accepts only
- *   between items, statements, case arms and interface functions.
+ *   between items, statements, case arms and interface functions, or one of
+ *   the two line breaks of a contract (D-2328, D-2549, D-2584): before a
+ *   clause, `_clause_newline`, and before the body's `{` after clauses,
+ *   `_body_newline`. The scanner returns those only where the grammar
+ *   accepts them, so a clause or a body on the next line is never read as
+ *   the next item or statement.
  * - Keywords are reserved everywhere (§2.4), and a lone `_` is not an
  *   identifier.
  * - Whitespace is space, tab, CR and LF only (§2.1).
@@ -246,6 +251,10 @@ module.exports = grammar({
     // editor parses examples as Cheby through queries/injections.scm.
     $._first_example,
     $._next_example,
+    // A line break before a contract clause, and one before the body's `{`
+    // after clauses (D-2584).
+    $._clause_newline,
+    $._body_newline,
   ],
 
   extras: ($) => [$._hook, /[ \t\r\n]/, $.comment, $.doc_comment, $.module_doc],
@@ -258,17 +267,21 @@ module.exports = grammar({
       "assert",
       "case",
       "const",
+      "decreases",
       "dyn",
       "else",
+      "ensures",
       "exposed",
       "fn",
       "guard",
       "import",
       "interface",
+      "invariant",
       "let",
       "panic",
       "priv",
       "pub",
+      "requires",
       "test",
       "todo",
       "type",
@@ -384,7 +397,51 @@ module.exports = grammar({
         optional(field("type_parameters", $.type_parameters)),
         field("parameters", $.parameters),
         optional(seq(cont($, "->"), field("return_type", $._type))),
-        optional(field("body", $.block)),
+        optional(
+          choice(
+            field("body", $.block),
+            // A contract (D-2328): each clause on a line of its own, then
+            // the body on a line of its own (D-2549).
+            seq(
+              repeat1(seq($._clause_newline, $._function_clause)),
+              optional(seq($._body_newline, field("body", $.block))),
+            ),
+          ),
+        ),
+      ),
+
+    _function_clause: ($) =>
+      choice($.requires_clause, $.ensures_clause, $.decreases_clause),
+
+    requires_clause: ($) =>
+      seq(
+        "requires",
+        field("condition", $._expression),
+        optional(seq("as", field("message", $._expression))),
+      ),
+
+    // The pattern binds the result (D-2329).
+    ensures_clause: ($) =>
+      seq(
+        "ensures",
+        field("pattern", $._pattern),
+        cont($, "=>"),
+        field("condition", $._expression),
+        optional(seq("as", field("message", $._expression))),
+      ),
+
+    // Read only by `cheby verify` (D-2351).
+    decreases_clause: ($) =>
+      seq("decreases", field("measure", $._expression)),
+
+    // The pattern binds a value of the type (D-2335).
+    invariant_clause: ($) =>
+      seq(
+        "invariant",
+        field("pattern", $._pattern),
+        cont($, "=>"),
+        field("condition", $._expression),
+        optional(seq("as", field("message", $._expression))),
       ),
 
     parameters: ($) => seq("(", commaSep($.parameter), ")"),
@@ -415,7 +472,15 @@ module.exports = grammar({
         "type",
         field("name", $.type_identifier),
         optional(field("type_parameters", $.type_parameters)),
-        optional(field("body", choice($.variant_list, $.field_list))),
+        optional(
+          seq(
+            field("body", choice($.variant_list, $.field_list)),
+            // The invariant, on the line after the body (D-2335, D-2549).
+            optional(
+              seq($._clause_newline, field("invariant", $.invariant_clause)),
+            ),
+          ),
+        ),
       ),
 
     variant_list: ($) => seq(cont($, "{"), lineCommaSep1($, $.variant), "}"),
@@ -472,6 +537,10 @@ module.exports = grammar({
         field("name", $.identifier),
         field("parameters", $.parameter_types),
         optional(seq(cont($, "->"), field("return_type", $._type))),
+        // No `decreases`: the function has no body (D-2573).
+        repeat(
+          seq($._clause_newline, choice($.requires_clause, $.ensures_clause)),
+        ),
       ),
 
     parameter_types: ($) => seq("(", commaSep($._type), ")"),

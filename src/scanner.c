@@ -14,6 +14,12 @@
  *   binary operator or a `{`), a line break is whitespace too. The grammar
  *   says where that is: it allows LINE_CONTINUATION after exactly those
  *   tokens, and NEWLINE after a `{` that opens a block.
+ * - A line break before a contract clause, where the grammar accepts one, is
+ *   a CLAUSE_NEWLINE, and one before a `{` where the grammar accepts the body
+ *   after clauses is a BODY_NEWLINE (D-2328, D-2549, D-2584). The compiler
+ *   parser looks past the line break at the next token in the same places,
+ *   so a clause or a body on the next line is never the next item or
+ *   statement.
  * - Every other line break is a NEWLINE token. Where the grammar allows no
  *   NEWLINE, such as between `let x` and `= 1`, it is a syntax error, as in
  *   the compiler.
@@ -78,6 +84,8 @@ enum TokenType {
   DOC_TEXT,
   FIRST_EXAMPLE,
   NEXT_EXAMPLE,
+  CLAUSE_NEWLINE,
+  BODY_NEWLINE,
 };
 
 /* Where a doc comment's line stands: outside a code block, or in one. A block
@@ -284,6 +292,35 @@ static bool same_text(const char *a, const char *b) {
   return *a == *b;
 }
 
+/* Whether the lexer is at a keyword that starts a contract clause (§4.2.2,
+ * §4.3.5): `requires`, `ensures`, `decreases` or `invariant`, with no letter,
+ * digit or `_` after it. Advances the lexer past what it reads. */
+static bool at_clause_keyword(TSLexer *lexer) {
+  static const char *const words[] = {"requires", "ensures", "decreases",
+                                      "invariant"};
+  char word[12] = {0};
+  unsigned length = 0;
+  for (;;) {
+    int32_t c = lexer->lookahead;
+    bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '_';
+    if (!letter) {
+      break;
+    }
+    if (length >= sizeof(word) - 1) {
+      return false; // longer than every keyword
+    }
+    word[length++] = (char)c;
+    advance(lexer);
+  }
+  for (unsigned i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
+    if (same_text(word, words[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /* Whether a code block whose info string starts with `word` is an example
  * (§13.10.1): the block has no tag, `cheby` or one of the words that may
  * stand without it. */
@@ -437,6 +474,7 @@ static bool scan_line_break(Scanner *scanner, TSLexer *lexer,
   // returned as HOOK, an extra, rather than left to the internal lexer, so
   // that the scanner still lexes the `}` that may follow.
   bool whitespace = false;
+  int32_t first = lexer->eof(lexer) ? 0 : lexer->lookahead;
   if (lexer->eof(lexer)) {
     whitespace = true; // line breaks before the end of the file
   } else {
@@ -460,6 +498,11 @@ static bool scan_line_break(Scanner *scanner, TSLexer *lexer,
 
   if (whitespace || comment_next) {
     lexer->result_symbol = HOOK;
+  } else if (valid_symbols[BODY_NEWLINE] && first == '{') {
+    lexer->result_symbol = BODY_NEWLINE;
+  } else if (valid_symbols[CLAUSE_NEWLINE] && first >= 'a' && first <= 'z' &&
+             at_clause_keyword(lexer)) {
+    lexer->result_symbol = CLAUSE_NEWLINE;
   } else if (valid_symbols[LINE_CONTINUATION]) {
     lexer->result_symbol = LINE_CONTINUATION;
   } else {
