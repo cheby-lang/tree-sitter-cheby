@@ -19,10 +19,10 @@
  *   other line break is a `_newline` token, which the grammar accepts only
  *   between items, statements, case arms and interface functions, or one of
  *   the two line breaks of a contract (D-2328, D-2549, D-2584): before a
- *   clause, `_clause_newline`, and before the body's `{` after clauses,
- *   `_body_newline`. The scanner returns those only where the grammar
- *   accepts them, so a clause or a body on the next line is never read as
- *   the next item or statement.
+ *   clause or a refined alias's `where`, `_clause_newline`, and before the
+ *   body's `{` after clauses, `_body_newline`. The scanner returns those
+ *   only where the grammar accepts them, so a clause, a condition or a body
+ *   on the next line is never read as the next item or statement.
  * - Keywords are reserved everywhere (§2.4), and a lone `_` is not an
  *   identifier.
  * - Whitespace is space, tab, CR and LF only (§2.1).
@@ -287,6 +287,7 @@ module.exports = grammar({
       "type",
       "use",
       "when",
+      "where",
     ],
   },
 
@@ -508,6 +509,21 @@ module.exports = grammar({
         optional(field("type_parameters", $.type_parameters)),
         cont($, "="),
         field("type", $._type),
+        // A refined alias (D-2521): its condition on the alias's line or
+        // at the start of the next (D-2549).
+        optional(
+          seq(optional($._clause_newline), field("refinement", $.refinement)),
+        ),
+      ),
+
+    // The pattern binds a value of the aliased type (D-2521).
+    refinement: ($) =>
+      seq(
+        "where",
+        field("pattern", $._pattern),
+        cont($, "=>"),
+        field("condition", $._expression),
+        optional(seq("as", field("message", $._expression))),
       ),
 
     const_declaration: ($) =>

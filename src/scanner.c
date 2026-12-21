@@ -14,9 +14,10 @@
  *   binary operator or a `{`), a line break is whitespace too. The grammar
  *   says where that is: it allows LINE_CONTINUATION after exactly those
  *   tokens, and NEWLINE after a `{` that opens a block.
- * - A line break before a contract clause, where the grammar accepts one, is
- *   a CLAUSE_NEWLINE, and one before a `{` where the grammar accepts the body
- *   after clauses is a BODY_NEWLINE (D-2328, D-2549, D-2584). The compiler
+ * - A line break before a contract clause or a refined alias's `where`,
+ *   where the grammar accepts one, is a CLAUSE_NEWLINE, and one before a `{`
+ *   where the grammar accepts the body after clauses is a BODY_NEWLINE
+ *   (D-2328, D-2521, D-2549, D-2584). The compiler
  *   parser looks past the line break at the next token in the same places,
  *   so a clause or a body on the next line is never the next item or
  *   statement.
@@ -293,11 +294,12 @@ static bool same_text(const char *a, const char *b) {
 }
 
 /* Whether the lexer is at a keyword that starts a contract clause (§4.2.2,
- * §4.3.5): `requires`, `ensures`, `decreases` or `invariant`, with no letter,
- * digit or `_` after it. Advances the lexer past what it reads. */
+ * §4.3.5) or a refined alias's condition (§4.4.1): `requires`, `ensures`,
+ * `decreases`, `invariant` or `where`, with no letter, digit or `_` after
+ * it. Advances the lexer past what it reads. */
 static bool at_clause_keyword(TSLexer *lexer) {
   static const char *const words[] = {"requires", "ensures", "decreases",
-                                      "invariant"};
+                                      "invariant", "where"};
   char word[12] = {0};
   unsigned length = 0;
   for (;;) {
