@@ -1,0 +1,430 @@
+================================================================================
+Function contracts
+================================================================================
+
+pub fn clamp(value: Int, low: Int, high: Int) -> Int
+  requires low <= high
+  ensures clamped => low <= clamped && clamped <= high as "out of range"
+{
+  value
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (visibility_modifier)
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (named_type
+          (type_identifier)))
+      (parameter
+        (identifier)
+        (named_type
+          (type_identifier)))
+      (parameter
+        (identifier)
+        (named_type
+          (type_identifier))))
+    (named_type
+      (type_identifier))
+    (requires_clause
+      (binary_expression
+        (identifier)
+        (identifier)))
+    (ensures_clause
+      (identifier)
+      (binary_expression
+        (binary_expression
+          (identifier)
+          (identifier))
+        (binary_expression
+          (identifier)
+          (identifier)))
+      (string
+        (string_content)))
+    (block
+      (identifier))))
+
+================================================================================
+A contract on an external function has no body
+================================================================================
+
+@external(native, "abs")
+fn abs(x: Int) -> Int
+  requires x > 0
+
+fn main() {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (attribute
+    (identifier)
+    (attribute_arguments
+      (identifier)
+      (string
+        (string_content))))
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (named_type
+          (type_identifier))))
+    (named_type
+      (type_identifier))
+    (requires_clause
+      (binary_expression
+        (identifier)
+        (integer))))
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block)))
+
+================================================================================
+Decreases, comments and blank lines in a contract
+================================================================================
+
+fn ackermann(m: Int, n: Int) -> Int // tail
+  // why
+  requires m >= 0
+    && n >= 0
+
+  decreases (m, n)
+  // the body
+{
+  m
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (named_type
+          (type_identifier)))
+      (parameter
+        (identifier)
+        (named_type
+          (type_identifier))))
+    (named_type
+      (type_identifier))
+    (comment)
+    (comment)
+    (requires_clause
+      (binary_expression
+        (binary_expression
+          (identifier)
+          (integer))
+        (binary_expression
+          (identifier)
+          (integer))))
+    (decreases_clause
+      (tuple_expression
+        (identifier)
+        (identifier)))
+    (comment)
+    (block
+      (identifier))))
+
+================================================================================
+A local function with a contract
+================================================================================
+
+fn f() {
+  fn go(k: Int) -> Int
+    requires k >= 0
+  {
+    k
+  }
+  go(1)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (function_declaration
+        (identifier)
+        (parameters
+          (parameter
+            (identifier)
+            (named_type
+              (type_identifier))))
+        (named_type
+          (type_identifier))
+        (requires_clause
+          (binary_expression
+            (identifier)
+            (integer)))
+        (block
+          (identifier)))
+      (call_expression
+        (identifier)
+        (arguments
+          (integer))))))
+
+================================================================================
+A local function with clauses and no body
+================================================================================
+
+fn f() {
+  fn go(k: Int) -> Int
+    requires k >= 0
+  go(1)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (function_declaration
+        (identifier)
+        (parameters
+          (parameter
+            (identifier)
+            (named_type
+              (type_identifier))))
+        (named_type
+          (type_identifier))
+        (requires_clause
+          (binary_expression
+            (identifier)
+            (integer))))
+      (call_expression
+        (identifier)
+        (arguments
+          (integer))))))
+
+================================================================================
+Type invariant
+================================================================================
+
+pub type Limit {
+  Limit(Int),
+}
+  invariant Limit(seconds) => seconds >= 0 as "negative"
+
+type Range { low: Int, high: Int }
+  invariant r => r.low <= r.high
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (type_declaration
+    (visibility_modifier)
+    (type_identifier)
+    (variant_list
+      (variant
+        (constructor)
+        (positional_field_list
+          (named_type
+            (type_identifier)))))
+    (invariant_clause
+      (constructor_pattern
+        (constructor)
+        (identifier))
+      (binary_expression
+        (identifier)
+        (integer))
+      (string
+        (string_content))))
+  (type_declaration
+    (type_identifier)
+    (field_list
+      (field_declaration
+        (identifier)
+        (named_type
+          (type_identifier)))
+      (field_declaration
+        (identifier)
+        (named_type
+          (type_identifier))))
+    (invariant_clause
+      (identifier)
+      (binary_expression
+        (field_expression
+          (identifier)
+          (identifier))
+        (field_expression
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Interface function clauses
+================================================================================
+
+interface Shape {
+  fn area(shape: Self) -> Float
+    ensures a => a >= 0.0
+  fn scale(shape: Self, factor: Float) -> Self
+    requires factor > 0.0
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (interface_declaration
+    (type_identifier)
+    (interface_body
+      (interface_function
+        (identifier)
+        (parameters
+          (parameter
+            (identifier)
+            (named_type
+              (type_identifier))))
+        (named_type
+          (type_identifier))
+        (ensures_clause
+          (identifier)
+          (binary_expression
+            (identifier)
+            (float))))
+      (interface_function
+        (identifier)
+        (parameters
+          (parameter
+            (identifier)
+            (named_type
+              (type_identifier)))
+          (parameter
+            (identifier)
+            (named_type
+              (type_identifier))))
+        (named_type
+          (type_identifier))
+        (requires_clause
+          (binary_expression
+            (identifier)
+            (float)))))))
+
+================================================================================
+A clause on the signature line
+:error
+================================================================================
+
+fn f(x: Int) -> Int requires x > 0 {
+  x
+}
+
+--------------------------------------------------------------------------------
+
+================================================================================
+The body on the line of a clause
+:error
+================================================================================
+
+fn f(x: Int) -> Int
+  requires x > 0 {
+  x
+}
+
+--------------------------------------------------------------------------------
+
+================================================================================
+A clause after the body
+:error
+================================================================================
+
+fn f(x: Int) -> Int {
+  x
+}
+  requires x > 0
+
+--------------------------------------------------------------------------------
+
+================================================================================
+A clause inside the body
+:error
+================================================================================
+
+fn f(x: Int) -> Int {
+  requires x > 0
+  x
+}
+
+--------------------------------------------------------------------------------
+
+================================================================================
+An invariant on a function
+:error
+================================================================================
+
+fn f(x: Int) -> Int
+  invariant y => y > 0
+{
+  x
+}
+
+--------------------------------------------------------------------------------
+
+================================================================================
+A requires clause on a type
+:error
+================================================================================
+
+type T {
+  A,
+}
+  requires true
+
+--------------------------------------------------------------------------------
+
+================================================================================
+A decreases clause on an interface function
+:error
+================================================================================
+
+interface I {
+  fn f(value: Self) -> Int
+    decreases 1
+}
+
+--------------------------------------------------------------------------------
+
+================================================================================
+An invariant on an external type
+:error
+================================================================================
+
+type Db
+  invariant d => true
+
+--------------------------------------------------------------------------------
+
+================================================================================
+A second invariant
+:error
+================================================================================
+
+type T { x: Int }
+  invariant t => t.x > 0
+  invariant t => t.x < 10
+
+--------------------------------------------------------------------------------
+
+================================================================================
+Contract keywords are not names
+:error
+================================================================================
+
+fn f() {
+  let requires = 1
+}
+
+--------------------------------------------------------------------------------
+

@@ -113,6 +113,15 @@
   "use"
 ] @keyword
 
+; Contracts and refined aliases (D-2328, D-2335, D-2521).
+[
+  "requires"
+  "ensures"
+  "decreases"
+  "invariant"
+  "where"
+] @keyword
+
 "fn" @keyword.function
 
 "import" @keyword.import

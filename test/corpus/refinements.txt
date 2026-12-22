@@ -1,0 +1,181 @@
+================================================================================
+Refined aliases
+================================================================================
+
+pub type Port = Int where p => p > 0 && p < 65_536
+
+pub type NonEmpty<T> = List<T> where items => !list::is_empty(items)
+
+pub type UserPort = Port where p => p >= 1024 as "a port below 1024 needs privileges"
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (type_alias
+    (visibility_modifier)
+    (type_identifier)
+    (named_type
+      (type_identifier))
+    (refinement
+      (identifier)
+      (binary_expression
+        (binary_expression
+          (identifier)
+          (integer))
+        (binary_expression
+          (identifier)
+          (integer)))))
+  (type_alias
+    (visibility_modifier)
+    (type_identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)))
+    (named_type
+      (type_identifier)
+      (type_arguments
+        (named_type
+          (type_identifier))))
+    (refinement
+      (identifier)
+      (unary_expression
+        (call_expression
+          (path_expression
+            (module)
+            (identifier))
+          (arguments
+            (identifier))))))
+  (type_alias
+    (visibility_modifier)
+    (type_identifier)
+    (named_type
+      (type_identifier))
+    (refinement
+      (identifier)
+      (binary_expression
+        (identifier)
+        (integer))
+      (string
+        (string_content)))))
+
+================================================================================
+A refined alias's condition on the next line
+================================================================================
+
+pub type Fraction = Float
+  // before the condition
+  where f =>
+    f >= 0.0 && f <= 1.0
+
+type Pair = (Int, Int) where (low, high) => low <= high
+
+fn main() {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (type_alias
+    (visibility_modifier)
+    (type_identifier)
+    (named_type
+      (type_identifier))
+    (comment)
+    (refinement
+      (identifier)
+      (binary_expression
+        (binary_expression
+          (identifier)
+          (float))
+        (binary_expression
+          (identifier)
+          (float)))))
+  (type_alias
+    (type_identifier)
+    (tuple_type
+      (named_type
+        (type_identifier))
+      (named_type
+        (type_identifier)))
+    (refinement
+      (tuple_pattern
+        (identifier)
+        (identifier))
+      (binary_expression
+        (identifier)
+        (identifier))))
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block)))
+
+================================================================================
+A second condition
+:error
+================================================================================
+
+type Twice = Int where a => a > 0 where a => a < 10
+
+--------------------------------------------------------------------------------
+
+================================================================================
+A second condition on the next line
+:error
+================================================================================
+
+type Lines = Int
+  where a => a > 0
+  where a => a < 10
+
+--------------------------------------------------------------------------------
+
+================================================================================
+A condition on a type with a body
+:error
+================================================================================
+
+type Body {
+  Body(Int),
+} where b => true
+
+--------------------------------------------------------------------------------
+
+================================================================================
+A condition on an external type
+:error
+================================================================================
+
+type External where e => true
+
+--------------------------------------------------------------------------------
+
+================================================================================
+A where clause of bounds
+:error
+================================================================================
+
+fn bounds<T>(value: T) -> T where T: Show {
+  value
+}
+
+--------------------------------------------------------------------------------
+
+================================================================================
+A contract clause on an alias
+:error
+================================================================================
+
+type Alias = Int
+  ensures a => true
+
+--------------------------------------------------------------------------------
+
+================================================================================
+Where is not a name
+:error
+================================================================================
+
+fn f() {
+  let where = 1
+}
+
+--------------------------------------------------------------------------------
