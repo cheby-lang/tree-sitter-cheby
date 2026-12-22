@@ -113,7 +113,7 @@ Interfaces
 
 pub interface Show {
   /// Renders.
-  fn show(Self) -> String
+  fn show(value: Self) -> String
 }
 
 pub interface Num: Add + ops::Mul
@@ -129,9 +129,11 @@ pub interface Num: Add + ops::Mul
         (doc_text))
       (interface_function
         (identifier)
-        (parameter_types
-          (named_type
-            (type_identifier)))
+        (parameters
+          (parameter
+            (identifier)
+            (named_type
+              (type_identifier))))
         (named_type
           (type_identifier)))))
   (interface_declaration
@@ -241,3 +243,60 @@ test "it works" {
           (integer))
         (string
           (string_content))))))
+
+================================================================================
+Interface parameters
+================================================================================
+
+interface Sink {
+  fn write(sink: Self, data: bytes::Bytes, keep: fn(Self) -> Bool,)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (interface_declaration
+    (type_identifier)
+    (interface_body
+      (interface_function
+        (identifier)
+        (parameters
+          (parameter
+            (identifier)
+            (named_type
+              (type_identifier)))
+          (parameter
+            (identifier)
+            (named_type
+              (module)
+              (type_identifier)))
+          (parameter
+            (identifier)
+            (function_type
+              (parameter_types
+                (named_type
+                  (type_identifier)))
+              (named_type
+                (type_identifier)))))))))
+
+================================================================================
+An interface parameter without a name
+:error
+================================================================================
+
+interface Show {
+  fn show(Self) -> String
+}
+
+--------------------------------------------------------------------------------
+
+================================================================================
+An interface parameter without a type
+:error
+================================================================================
+
+interface Show {
+  fn show(value) -> String
+}
+
+--------------------------------------------------------------------------------

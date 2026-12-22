@@ -1338,7 +1338,7 @@
         "required": true,
         "types": [
           {
-            "type": "parameter_types",
+            "type": "parameters",
             "named": true
           }
         ]

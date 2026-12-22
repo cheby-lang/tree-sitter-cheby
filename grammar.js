@@ -551,13 +551,21 @@ module.exports = grammar({
       seq(
         "fn",
         field("name", $.identifier),
-        field("parameters", $.parameter_types),
+        field("parameters", alias($.interface_parameters, $.parameters)),
         optional(seq(cont($, "->"), field("return_type", $._type))),
         // No `decreases`: the function has no body (D-2573).
         repeat(
           seq($._clause_newline, choice($.requires_clause, $.ensures_clause)),
         ),
       ),
+
+    // Each parameter of an interface function is a name and a type (D-2572).
+    // They read as a function's parameters, so they share its node names.
+    interface_parameters: ($) =>
+      seq("(", commaSep(alias($.interface_parameter, $.parameter)), ")"),
+
+    interface_parameter: ($) =>
+      seq(field("pattern", $.identifier), ":", field("type", $._type)),
 
     parameter_types: ($) => seq("(", commaSep($._type), ")"),
 

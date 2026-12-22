@@ -268,10 +268,10 @@ Interface function clauses
 ================================================================================
 
 interface Shape {
-  fn area(Self) -> Float
+  fn area(shape: Self) -> Float
     ensures a => a >= 0.0
-  fn scale(Self, Float) -> Self
-    requires true
+  fn scale(shape: Self, factor: Float) -> Self
+    requires factor > 0.0
 }
 
 --------------------------------------------------------------------------------
@@ -282,9 +282,11 @@ interface Shape {
     (interface_body
       (interface_function
         (identifier)
-        (parameter_types
-          (named_type
-            (type_identifier)))
+        (parameters
+          (parameter
+            (identifier)
+            (named_type
+              (type_identifier))))
         (named_type
           (type_identifier))
         (ensures_clause
@@ -294,15 +296,21 @@ interface Shape {
             (float))))
       (interface_function
         (identifier)
-        (parameter_types
-          (named_type
-            (type_identifier))
-          (named_type
-            (type_identifier)))
+        (parameters
+          (parameter
+            (identifier)
+            (named_type
+              (type_identifier)))
+          (parameter
+            (identifier)
+            (named_type
+              (type_identifier))))
         (named_type
           (type_identifier))
         (requires_clause
-          (identifier))))))
+          (binary_expression
+            (identifier)
+            (float)))))))
 
 ================================================================================
 A clause on the signature line
@@ -382,7 +390,7 @@ A decreases clause on an interface function
 ================================================================================
 
 interface I {
-  fn f(Self) -> Int
+  fn f(value: Self) -> Int
     decreases 1
 }
 
